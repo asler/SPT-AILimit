@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Timers;
 using UnityEngine;
-using static EFT.SpeedTree.TreeWind;
+using SystemTimer = System.Timers.Timer;
 
 namespace AILimit
 {
@@ -266,7 +266,7 @@ namespace AILimit
                     player = playerInfoMapping[bot.Id].Player;
                     BotStandBy standBy = player.AIData.BotOwner.StandBy;
                     standBy.Activate();
-                    standBy.NextCheckTime = Time.time + 10f;
+                    standBy._nextCheckTime = Time.time + 10f;
                     player.gameObject.SetActive(true);
                 }
             }
@@ -311,7 +311,7 @@ namespace AILimit
                     if (player.gameObject.activeSelf == false || standBy.StandByType == BotStandByType.paused)
                     {
                         standBy.Activate();
-                        standBy.NextCheckTime = Time.time + 10f;
+                        standBy._nextCheckTime = Time.time + 10f;
                         player.gameObject.SetActive(true);
                     }
                     botCount++;
@@ -324,10 +324,10 @@ namespace AILimit
                         //player.AIData.BotOwner.DecisionQueue.Clear();
                         player.AIData.BotOwner.Memory.GoalEnemy = null;
                         player.AIData.BotOwner.Settings.FileSettings.Mind.CAN_STAND_BY = true;
-                        if (standBy.BotOwner_0 != null){
-                            standBy.method_1();
+                        if (standBy._owner != null){
+                            standBy.DoStay();
                         }
-                        standBy.NextCheckTime = Time.time + 1000f;
+                        standBy._nextCheckTime = Time.time + 1000f;
                         player.gameObject.SetActive(false);
                         disabledBotsLastFrame.Add(bot);
                     }
@@ -427,14 +427,14 @@ namespace AILimit
             {
                 get; set;
             }
-            public Timer timer;
+            public SystemTimer timer;
 
             public botPlayer(int newID)
             {
                 Id = newID;
                 eligibleNow = false;
 
-                timer = new Timer(AILimitPlugin.TimeAfterSpawn.Value * 1000);
+                timer = new SystemTimer(AILimitPlugin.TimeAfterSpawn.Value * 1000);
                 timer.Enabled = false;
                 timer.AutoReset = false;
                 timer.Elapsed += async (sender, e) => await EligiblePool(this);
