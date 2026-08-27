@@ -8,7 +8,7 @@ using EFT;
 
 namespace AIlimit
 {
-    [BepInPlugin("com.dvize.AILimit", "dvize.AILimit", "1.9.0")]
+    [BepInPlugin("com.dvize.AILimit", "dvize.AILimit", "1.9.1")]
     [BepInDependency("com.SPT.core", "4.1.3")]
     public class AILimitPlugin : BaseUnityPlugin
     {
