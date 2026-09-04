@@ -2,10 +2,9 @@
 using BepInEx.Logging;
 using Comfort.Common;
 using dvize.AILimit;
+using dvize.AILimit.Patches;
 using EFT;
 using EFT.UI.Ragfair;
-using Fika.Core.Main.PacketHandlers;
-using Fika.Core.Main.Players;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -34,11 +33,16 @@ namespace AILimit
 
         private static BotSpawner botSpawnerClass;
         private bool lastPluginState;
+        private static string location;
 
         protected static ManualLogSource Logger
         {
             get; private set;
         }
+
+        private int botLimit;
+
+        private static readonly object _lockObject = new object();
 
         public AILimitComponent()
         {
@@ -76,6 +80,12 @@ namespace AILimit
 #endif
 
         }
+
+        private void Awake()
+        {
+            new BotPatch1().Enable();
+
+        }
         public static void Enable()
         {
             if (Singleton<IBotGame>.Instantiated)
@@ -109,43 +119,54 @@ namespace AILimit
 
         private void SetupBotDistanceForMap()
         {
-            string location = gameWorld.LocationId.ToLower();
+            location = gameWorld.LocationId.ToLower();
 
             switch (location)
             {
                 case "factory4_day":
                 case "factory4_night":
+                    botLimit = AILimitPlugin.BotLimitFactory.Value;
                     botDistance = AILimitPlugin.factoryDistance.Value;
                     break;
                 case "bigmap":
+                    botLimit = AILimitPlugin.BotLimitCustoms.Value;
                     botDistance = AILimitPlugin.customsDistance.Value;
                     break;
                 case "sandbox":
                 case "sandbox_high":
+                    botLimit = AILimitPlugin.BotLimitGroundZero.Value;
                     botDistance = AILimitPlugin.groundZeroDistance.Value;
                     break;
                 case "interchange":
+                    botLimit = AILimitPlugin.BotLimitInterchange.Value;
                     botDistance = AILimitPlugin.interchangeDistance.Value;
                     break;
                 case "rezervbase":
+                    botLimit = AILimitPlugin.BotLimitReserveBase.Value;
                     botDistance = AILimitPlugin.reserveDistance.Value;
                     break;
                 case "laboratory":
+                    botLimit = AILimitPlugin.BotLimitLaboratory.Value;
                     botDistance = AILimitPlugin.laboratoryDistance.Value;
                     break;
                 case "lighthouse":
+                    botLimit = AILimitPlugin.BotLimitLighthouse.Value;
                     botDistance = AILimitPlugin.lighthouseDistance.Value;
                     break;
                 case "shoreline":
+                    botLimit = AILimitPlugin.BotLimitShoreline.Value;
                     botDistance = AILimitPlugin.shorelineDistance.Value;
                     break;
                 case "woods":
+                    botLimit = AILimitPlugin.BotLimitWoods.Value;
                     botDistance = AILimitPlugin.woodsDistance.Value;
                     break;
                 case "tarkovstreets":
+                    botLimit = AILimitPlugin.BotLimitStreets.Value;
                     botDistance = AILimitPlugin.tarkovstreetsDistance.Value;
                     break;
                 default:
+                    botLimit = AILimitPlugin.BotLimitFactory.Value;
                     botDistance = 200.0f;
                     break;
             }
@@ -196,40 +217,43 @@ namespace AILimit
 
         public static void ProcessPlayer(Player player)
         {
-            if (!playerInfoMapping.ContainsKey(player.Id))
+            lock (_lockObject)
             {
-                var playerInfo = new PlayerInfo
+                if (!playerInfoMapping.ContainsKey(player.Id))
                 {
-                    Player = player,
-                    Bot = new botPlayer(player.Id)
-                };
-
-                playerInfoMapping.Add(player.Id, playerInfo);
-
-                // Add bot to the botList immediately
-                botList.Add(playerInfo.Bot);
-
-                Logger.LogDebug("Added: " + player.Profile.Info.Settings.Role + " - " + player.Profile.Nickname + " to botList");
-
-                var bot = playerInfo.Bot;
-                bot.Distance = Vector3.SqrMagnitude(player.Position - gameWorld.MainPlayer.Position);
-
-                BotStandBy standBy = player.AIData.BotOwner.StandBy;
-                if (standBy != null)
-                {
-                    standBy.CanDoStandBy = true;
-                }
-
-                if (!bot.timer.Enabled && player.CameraPosition != null)
-                {
-                    //player.AIData.BotOwner.BotTalk.Say(EPhraseTrigger.MumblePhrase, true);
-                    if (bot.Distance < 10000f)
+                    var playerInfo = new PlayerInfo
                     {
-                        //player.Say(EPhraseTrigger.MumblePhrase, true);
+                        Player = player,
+                        Bot = new botPlayer(player.Id)
+                    };
+
+                    playerInfoMapping.Add(player.Id, playerInfo);
+
+                    // Add bot to the botList immediately
+                    botList.Add(playerInfo.Bot);
+
+                    Logger.LogDebug("Added: " + player.Profile.Info.Settings.Role + " - " + player.Profile.Nickname + " to botList");
+
+                    var bot = playerInfo.Bot;
+                    bot.Distance = Vector3.SqrMagnitude(player.Position - gameWorld.MainPlayer.Position);
+
+                    BotStandBy standBy = player.AIData.BotOwner.StandBy;
+                    if (standBy != null)
+                    {
+                        standBy.CanDoStandBy = true;
                     }
 
-                    bot.timer.Enabled = true;
-                    bot.timer.Start();
+                    if (!bot.timer.Enabled && player.CameraPosition != null)
+                    {
+                        //player.AIData.BotOwner.BotTalk.Say(EPhraseTrigger.MumblePhrase, true);
+                        if (bot.Distance < 10000f)
+                        {
+                            //player.Say(EPhraseTrigger.MumblePhrase, true);
+                        }
+
+                        bot.timer.Enabled = true;
+                        bot.timer.Start();
+                    }
                 }
             }
         }
@@ -290,13 +314,16 @@ namespace AILimit
             else if (lastPluginState != AILimitPlugin.PluginEnabled.Value)
             {
                 lastPluginState = AILimitPlugin.PluginEnabled.Value;
-                foreach (var bot in botList)
+                lock (_lockObject)
                 {
-                    player = playerInfoMapping[bot.Id].Player;
-                    BotStandBy standBy = player.AIData.BotOwner.StandBy;
-                    standBy.Activate();
-                    standBy.NextCheckTime = Time.time + 10f;
-                    player.gameObject.SetActive(true);
+                    foreach (var bot in botList)
+                    {
+                        player = playerInfoMapping[bot.Id].Player;
+                        BotStandBy standBy = player.AIData.BotOwner.StandBy;
+                        standBy.Activate();
+                        standBy._nextCheckTime = Time.time + 10f;
+                        player.gameObject.SetActive(true);
+                    }
                 }
             }
         }
@@ -315,72 +342,70 @@ namespace AILimit
         private void UpdateBots()
         {
             botCount = 0;
-
-            float maxBotDistSqr = botDistance * botDistance;
-            botList.ForEach(bot => bot.Distance = getMinDistanceToBot(playerInfoMapping[bot.Id].Player));
-            botList.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-
-            foreach (var bot in botList)
+            lock (_lockObject)
             {
-                var player = playerInfoMapping[bot.Id].Player;
-
-                if (player == null)
+                float maxBotDistSqr = botDistance * botDistance;
+                botList.ForEach(bot => bot.Distance = getMinDistanceToBot(playerInfoMapping[bot.Id].Player));
+                botList.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+            
+                foreach (var bot in botList)
                 {
-                    continue;
-                }
+                    var player = playerInfoMapping[bot.Id].Player;
 
-                if (!player.HealthController.IsAlive)
-                {
-                    if (!player.gameObject.activeSelf) player.gameObject.SetActive(true);
-                    continue;
-                }
-
-                BotStandBy standBy = player.AIData.BotOwner.StandBy;
-
-                if (standBy == null)
-                {
-                    Logger.LogDebug("standBy null in UpdateBots");
-                    continue;
-                }
-                BotOwner owner = player.AIData.BotOwner;
-
-                if (botCount < AILimitPlugin.BotLimit.Value &&
-                    bot.Distance < maxBotDistSqr &&
-                    bot.eligibleNow)
-                {
-
-                    if (player.gameObject.activeSelf == false || standBy.StandByType == BotStandByType.paused)
+                    if (player == null)
                     {
-                        standBy.Activate();
-                        standBy.NextCheckTime = Time.time + 10f;
-                        player.gameObject.SetActive(true);
-                        owner.BotState = EBotState.Active;
-                        var sender = player.gameObject.GetComponent<BotPacketSender>();
-                        if (sender != null)
-                        {
-
-                        }
+                        continue;
                     }
-                    botCount++;
-                }
-                else if (bot.eligibleNow && !disabledBotsLastFrame.Contains(bot))
-                {
-                    // Clear AI decision queue so they don't do anything when they are disabled.
-                    if (player.gameObject.activeSelf == true || standBy.StandByType != BotStandByType.paused)
-                    {
-                        //player.AIData.BotOwner.DecisionQueue.Clear();
 
-                        owner.Memory.GoalEnemy = null;
-                        owner.Settings.FileSettings.Mind.CAN_STAND_BY = true;
-                        standBy.CanDoStandBy = true;
-                        if (standBy.BotOwner_0 != null)
+                    BotOwner owner = player.AIData.BotOwner;
+
+                    if (owner.IsDead)
+                    {
+                        if (!player.gameObject.activeSelf) player.gameObject.SetActive(true);
+                        continue;
+                    }
+
+                    BotStandBy standBy = owner.StandBy;
+
+                    if (standBy == null)
+                    {
+                        Logger.LogDebug("standBy null in UpdateBots");
+                        continue;
+                    }
+
+                    if (botCount < botLimit &&
+                        bot.Distance < maxBotDistSqr &&
+                        bot.eligibleNow)
+                    {
+
+                        if (player.gameObject.activeSelf == false || standBy.StandByType == BotStandByType.paused)
                         {
-                            standBy.method_1();
+                            standBy.Activate();
+                            standBy._nextCheckTime = Time.time + 10f;
+                            player.gameObject.SetActive(true);
+                            owner.BotState = EBotState.Active;
                         }
-                        standBy.NextCheckTime = Time.time + 1000f;
-                        player.gameObject.SetActive(false);
-                        owner.BotState = EBotState.NonActive;
-                        disabledBotsLastFrame.Add(bot);
+                        botCount++;
+                    }
+                    else if (bot.eligibleNow && !disabledBotsLastFrame.Contains(bot))
+                    {
+                        // Clear AI decision queue so they don't do anything when they are disabled.
+                        if (player.gameObject.activeSelf == true || standBy.StandByType != BotStandByType.paused)
+                        {
+                            //player.AIData.BotOwner.DecisionQueue.Clear();
+
+                            owner.Memory.GoalEnemy = null;
+                            owner.Settings.FileSettings.Mind.CAN_STAND_BY = true;
+                            standBy.CanDoStandBy = true;
+                            if (standBy._owner != null)
+                            {
+                                standBy.DoStay();
+                            }
+                            standBy._nextCheckTime = Time.time + 1000f;
+                            //player.gameObject.SetActive(false);
+                            owner.BotState = EBotState.NonActive;
+                            disabledBotsLastFrame.Add(bot);
+                        }
                     }
                 }
             }
@@ -391,31 +416,33 @@ namespace AILimit
 
         private void UpdateBotsWithDisabledList()
         {
-            foreach (var bot in disabledBotsLastFrame)
+            lock (_lockObject)
             {
-                player = playerInfoMapping[bot.Id].Player;
-
-                if (player == null || !player.HealthController.IsAlive || player.AIData.BotOwner.IsDead)
+                foreach (var bot in disabledBotsLastFrame)
                 {
-                    continue;
-                }
+                    player = playerInfoMapping[bot.Id].Player;
 
-                if (bot.eligibleNow)
-                {
-                    BotOwner owner = player.AIData.BotOwner;
-                    owner.DecisionQueue.Clear();
-                    owner.Memory.GoalEnemy = null;
-                    if (player.gameObject.activeSelf)
+                    if (player == null || !player.HealthController.IsAlive || player.AIData.BotOwner.IsDead)
                     {
-                        player.gameObject.SetActive(false);
-                        owner.BotState = EBotState.NonActive;
+                        continue;
                     }
+
+                    if (bot.eligibleNow)
+                    {
+                        BotOwner owner = player.AIData.BotOwner;
+                        owner.DecisionQueue.Clear();
+                        owner.Memory.GoalEnemy = null;
+                        if (player.gameObject.activeSelf)
+                        {
+                            player.gameObject.SetActive(false);
+                            owner.BotState = EBotState.NonActive;
+                        }
 #if DEBUG
                     Logger.LogMessage("Bot # " + player.gameObject.name + " deactivated.");
 #endif
+                    }
                 }
             }
-
             disabledBotsLastFrame.Clear();
         }
 
@@ -424,15 +451,26 @@ namespace AILimit
             //Logger.LogDebug("Wait for Bot # " + playerInfoMapping[botplayer.Id].Player.gameObject.name);
             //async while loop with await until bot actually in game
             int count = 0;
-            while (playerInfoMapping[botplayer.Id] == null || count == 100)
+
+            bool isWaiting = true;
+            while (isWaiting)
             {
-                await Task.Delay(1000);
+                lock (_lockObject)
+                {
+                    isWaiting = playerInfoMapping[botplayer.Id] == null || count == 100;
+                }
+                if (!isWaiting) await Task.Delay(1000);
                 count++;
             }
 
-            while (playerInfoMapping[botplayer.Id].Player.CameraPosition == null)
+            isWaiting = true;
+            while (isWaiting)
             {
-                await Task.Delay(1000);
+                lock (_lockObject)
+                {
+                    isWaiting = playerInfoMapping[botplayer.Id].Player.CameraPosition == null;
+                }
+                if (!isWaiting) await Task.Delay(1000);
             }
             //		Message	"get_gameObject can only be called from the main thread.
             //		Constructors and field initializers will be executed from the loading thread when loading a scene.
@@ -487,14 +525,14 @@ namespace AILimit
             {
                 get; set;
             }
-            public Timer timer;
+            public System.Timers.Timer timer;
 
             public botPlayer(int newID)
             {
                 Id = newID;
                 eligibleNow = false;
 
-                timer = new Timer(AILimitPlugin.TimeAfterSpawn.Value * 1000);
+                timer = new System.Timers.Timer(AILimitPlugin.TimeAfterSpawn.Value * 1000);
                 timer.Enabled = false;
                 timer.AutoReset = false;
                 timer.Elapsed += async (sender, e) => await EligiblePool(this);
