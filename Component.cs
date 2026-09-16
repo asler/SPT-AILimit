@@ -2,7 +2,6 @@
 using BepInEx.Logging;
 using Comfort.Common;
 using dvize.AILimit;
-using dvize.AILimit.Patches;
 using EFT;
 using EFT.UI.Ragfair;
 using System.Collections.Generic;
@@ -43,6 +42,7 @@ namespace AILimit
         private int botLimit;
 
         private static readonly object _lockObject = new object();
+        
 
         public AILimitComponent()
         {
@@ -69,13 +69,14 @@ namespace AILimit
             Logger.LogDebug("Setup Bot Distance for Map: " + botDistance);
 
             GetPlayers();
-            Logger.LogDebug("Players: " + players.Count);
+            
 
             botSpawnerClass.OnBotCreated += OnPlayerAdded;
             botSpawnerClass.OnBotRemoved += OnPlayerRemoved;
             maxBots = botSpawnerClass.MaxBots;
 
 #if DEBUG
+            Logger.LogMessage("Players: " + players.Count);
             botSpawnerClass.MaxBots = (int)(AILimitPlugin.MaxBotsMultiplier.Value * maxBots);
 #endif
 
@@ -83,8 +84,6 @@ namespace AILimit
 
         private void Awake()
         {
-            new BotPatch1().Enable();
-
         }
         public static void Enable()
         {
@@ -195,8 +194,9 @@ namespace AILimit
             if (botOwner.GetPlayer.IsAI)
             {
                 player = botOwner.GetPlayer;
-                Logger.LogDebug("In OnPlayerAdded Method: " + player.gameObject.name);
-
+#if DEBUG
+                Logger.LogMessage("In OnPlayerAdded Method: " + player.gameObject.name);
+#endif
                 ProcessPlayer(player);
 
                 if (botList.Count != gameWorld.AllAlivePlayersList.Count - 1)
@@ -232,7 +232,9 @@ namespace AILimit
                     // Add bot to the botList immediately
                     botList.Add(playerInfo.Bot);
 
-                    Logger.LogDebug("Added: " + player.Profile.Info.Settings.Role + " - " + player.Profile.Nickname + " to botList");
+#if DEBUG
+                    Logger.LogMessage("Added: " + player.Profile.Info.Settings.Role + " - " + player.Profile.Nickname + " to botList");
+#endif
 
                     var bot = playerInfo.Bot;
                     bot.Distance = Vector3.SqrMagnitude(player.Position - gameWorld.MainPlayer.Position);
@@ -253,6 +255,12 @@ namespace AILimit
 
                         bot.timer.Enabled = true;
                         bot.timer.Start();
+                    }
+                    else
+                    {
+#if DEBUG
+                        Logger.LogMessage("Bot Timer dont start");
+#endif
                     }
                 }
             }
@@ -369,7 +377,6 @@ namespace AILimit
 
                     if (standBy == null)
                     {
-                        Logger.LogDebug("standBy null in UpdateBots");
                         continue;
                     }
 
@@ -384,6 +391,7 @@ namespace AILimit
                             standBy._nextCheckTime = Time.time + 10f;
                             player.gameObject.SetActive(true);
                             owner.BotState = EBotState.Active;
+                            
                         }
                         botCount++;
                     }
@@ -410,7 +418,7 @@ namespace AILimit
                 }
             }
 #if DEBUG
-            Logger.LogMessage("Active bots count: " + botCount + ". Inactive bots count: " + disabledBotsLastFrame.Count);
+            Logger.LogMessage("Active bots count: " + botCount + ". Inactive bots count: " + disabledBotsLastFrame.Count+ ". BotList: " + botList.Count);
 #endif
         }
 
@@ -448,7 +456,9 @@ namespace AILimit
 
         private static async Task<ElapsedEventHandler> EligiblePool(botPlayer botplayer)
         {
-            //Logger.LogDebug("Wait for Bot # " + playerInfoMapping[botplayer.Id].Player.gameObject.name);
+#if DEBUG
+            Logger.LogMessage("Wait for Bot # " + playerInfoMapping[botplayer.Id].Player.gameObject.name);
+#endif
             //async while loop with await until bot actually in game
             int count = 0;
 
@@ -478,7 +488,9 @@ namespace AILimit
 
             botplayer.timer.Stop();
             botplayer.eligibleNow = true;
-            //Logger.LogDebug("Bot # " + playerInfoMapping[botplayer.Id].Player.gameObject.name + " is now eligible.");
+#if DEBUG
+            Logger.LogMessage("Bot # " + playerInfoMapping[botplayer.Id].Player.gameObject.name + " is now eligible.");
+#endif
             return null;
         }
 
@@ -532,10 +544,12 @@ namespace AILimit
                 Id = newID;
                 eligibleNow = false;
 
-                timer = new System.Timers.Timer(AILimitPlugin.TimeAfterSpawn.Value * 1000);
+                timer = new System.Timers.Timer();
+                timer.Elapsed += async (sender, e) => await EligiblePool(this);
+                timer.Interval = AILimitPlugin.TimeAfterSpawn.Value * 1000;
                 timer.Enabled = false;
                 timer.AutoReset = false;
-                timer.Elapsed += async (sender, e) => await EligiblePool(this);
+                
             }
         }
     }
