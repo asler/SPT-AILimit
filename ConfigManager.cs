@@ -5,16 +5,16 @@ namespace dvize.AILimit
 {
     internal static class ConfigManager
     {
-        public static event Action<float> OnFactoryDistanceChanged;
-        public static event Action<float> OnGroundZeroDistanceChanged;
-        public static event Action<float> OnInterchangeDistanceChanged;
-        public static event Action<float> OnLaboratoryDistanceChanged;
-        public static event Action<float> OnLighthouseDistanceChanged;
-        public static event Action<float> OnReserveDistanceChanged;
-        public static event Action<float> OnShorelineDistanceChanged;
-        public static event Action<float> OnWoodsDistanceChanged;
-        public static event Action<float> OnCustomsDistanceChanged;
-        public static event Action<float> OnTarkovStreetsDistanceChanged;
+        public static event Action<int> OnFactoryDistanceChanged;
+        public static event Action<int> OnGroundZeroDistanceChanged;
+        public static event Action<int> OnInterchangeDistanceChanged;
+        public static event Action<int> OnLaboratoryDistanceChanged;
+        public static event Action<int> OnLighthouseDistanceChanged;
+        public static event Action<int> OnReserveDistanceChanged;
+        public static event Action<int> OnShorelineDistanceChanged;
+        public static event Action<int> OnWoodsDistanceChanged;
+        public static event Action<int> OnCustomsDistanceChanged;
+        public static event Action<int> OnTarkovStreetsDistanceChanged;
         public static event Action OnOtherConfigChanger;
 
         public static void Initialize()

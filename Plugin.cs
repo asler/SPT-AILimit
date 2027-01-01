@@ -1,17 +1,19 @@
 ﻿using AILimit;
 using BepInEx;
 using BepInEx.Configuration;
+using BepInEx.Unity.IL2CPP;
 using dvize.AILimit;
 using EFT;
-using SPT.Reflection.Patching;
+using Il2CppInterop.Runtime.Injection;
+using SPTushonka.Reflection.Patching;
 using System;
 using System.Reflection;
 
 namespace AIlimit
 {
-    [BepInPlugin("com.dvize.ailimit", "dvize.AILimit", "1.9.2")]
+    [BepInPlugin("com.dvize.ailimit", "dvize.AILimit", "1.10.0")]
     [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.SoftDependency)]
-    public class AILimitPlugin : BaseUnityPlugin
+    public class AILimitPlugin : BasePlugin
     {
         public static ConfigEntry<bool> PluginEnabled;
         public static ConfigEntry<int> BotLimitFactory;
@@ -41,8 +43,11 @@ namespace AIlimit
         public static ConfigEntry<int> customsDistance;
         public static ConfigEntry<int> tarkovstreetsDistance;
         public static ConfigEntry<int> groundZeroDistance;
-        private void Awake()
+
+        public override void Load()
         {
+            ClassInjector.RegisterTypeInIl2Cpp<AILimitComponent>();
+
             PluginEnabled = Config.Bind(
                 "Main Settings",
                 "1. Plugin on/off",

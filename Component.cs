@@ -1,15 +1,15 @@
-﻿using AIlimit;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Timers;
+using AIlimit;
 using BepInEx.Logging;
 using Comfort.Common;
 using dvize.AILimit;
 using EFT;
-using EFT.UI.Ragfair;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Timers;
 using UnityEngine;
-using static EFT.SpeedTree.TreeWind;
 
 namespace AILimit
 {
@@ -34,6 +34,20 @@ namespace AILimit
         private bool lastPluginState;
         private static string location;
 
+        private Action<BotOwner> onBotCreatedAction;
+        private Action<BotOwner> onBotRemovedAction;
+
+        private Action<int> onFactoryDistChanged;
+        private Action<int> onGroundZeroDistChanged;
+        private Action<int> onInterchangeDistChanged;
+        private Action<int> onLaboratoryDistChanged;
+        private Action<int> onLighthouseDistChanged;
+        private Action<int> onReserveDistChanged;
+        private Action<int> onShorelineDistChanged;
+        private Action<int> onWoodsDistChanged;
+        private Action<int> onCustomsDistChanged;
+        private Action<int> onStreetsDistChanged;
+
         protected static ManualLogSource Logger
         {
             get; private set;
@@ -42,9 +56,12 @@ namespace AILimit
         private int botLimit;
 
         private static readonly object _lockObject = new object();
-        
 
-        public AILimitComponent()
+        public AILimitComponent(IntPtr pointer) : base(pointer)
+        {
+        }
+
+        private void Awake()
         {
             if (Logger == null)
             {
@@ -52,69 +69,73 @@ namespace AILimit
             }
         }
 
-
         private void Start()
         {
             SetupBotDistanceForMap();
             lastPluginState = false;
-            //reset static vars to work with new raid
-            playerInfoMapping = new Dictionary<int, PlayerInfo>
-            {
-            };
 
-            botList = new List<botPlayer>
-            {
-            };
+            playerInfoMapping = new Dictionary<int, PlayerInfo>();
+            botList = new List<botPlayer>();
 
             Logger.LogDebug("Setup Bot Distance for Map: " + botDistance);
 
             GetPlayers();
-            
 
-            botSpawnerClass.OnBotCreated += OnPlayerAdded;
-            botSpawnerClass.OnBotRemoved += OnPlayerRemoved;
-            maxBots = botSpawnerClass.MaxBots;
-
+            if (botSpawnerClass != null)
+            {
+                maxBots = botSpawnerClass.MaxBots;
 #if DEBUG
-            Logger.LogMessage("Players: " + players.Count);
-            botSpawnerClass.MaxBots = (int)(AILimitPlugin.MaxBotsMultiplier.Value * maxBots);
+                Logger.LogMessage("Players: " + players.Count);
+                botSpawnerClass.MaxBots = (int)(AILimitPlugin.MaxBotsMultiplier.Value * maxBots);
 #endif
-
+            }
         }
 
-        private void Awake()
-        {
-        }
         public static void Enable()
         {
             if (Singleton<IBotGame>.Instantiated)
             {
                 gameWorld = Singleton<GameWorld>.Instance;
+                botSpawnerClass = Singleton<IBotGame>.Instance.BotsController.BotSpawner;
                 gameWorld.GetOrAddComponent<AILimitComponent>();
-
-                //botspawner is wrong class. bots being enabled here will limit bots spawned.
-                botSpawnerClass = (Singleton<IBotGame>.Instance).BotsController.BotSpawner;
 #if DEBUG
                 Logger.LogMessage($"AILimit Enabled.");
 #endif
             }
         }
+
         private void OnEnable()
         {
-            // Map distance changes all handled by the same method
-            ConfigManager.OnFactoryDistanceChanged += newValue => SettingsHandler.HandleMapDistanceChange("factory", newValue);
-            ConfigManager.OnGroundZeroDistanceChanged += newValue => SettingsHandler.HandleMapDistanceChange("groundzero", newValue);
-            ConfigManager.OnInterchangeDistanceChanged += newValue => SettingsHandler.HandleMapDistanceChange("interchange", newValue);
-            ConfigManager.OnLaboratoryDistanceChanged += newValue => SettingsHandler.HandleMapDistanceChange("laboratory", newValue);
-            ConfigManager.OnLighthouseDistanceChanged += newValue => SettingsHandler.HandleMapDistanceChange("lighthouse", newValue);
-            ConfigManager.OnReserveDistanceChanged += newValue => SettingsHandler.HandleMapDistanceChange("reserve", newValue);
-            ConfigManager.OnShorelineDistanceChanged += newValue => SettingsHandler.HandleMapDistanceChange("shoreline", newValue);
-            ConfigManager.OnWoodsDistanceChanged += newValue => SettingsHandler.HandleMapDistanceChange("woods", newValue);
-            ConfigManager.OnCustomsDistanceChanged += newValue => SettingsHandler.HandleMapDistanceChange("customs", newValue);
-            ConfigManager.OnTarkovStreetsDistanceChanged += newValue => SettingsHandler.HandleMapDistanceChange("tarkovstreets", newValue);
-            //ConfigManager.OnOtherConfigChanger += () => botSpawnerClass.MaxBots = (int)(AILimitPlugin.MaxBotsMultiplier.Value * maxBots);
-        }
+            if (botSpawnerClass != null)
+            {
+                onBotCreatedAction = new Action<BotOwner>(OnPlayerAdded);
+                onBotRemovedAction = new Action<BotOwner>(OnPlayerRemoved);
+                botSpawnerClass.OnBotCreated += onBotCreatedAction;
+                botSpawnerClass.OnBotRemoved += onBotRemovedAction;
+            }
 
+            onFactoryDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("factory", newValue);
+            onGroundZeroDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("groundzero", newValue);
+            onInterchangeDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("interchange", newValue);
+            onLaboratoryDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("laboratory", newValue);
+            onLighthouseDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("lighthouse", newValue);
+            onReserveDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("reserve", newValue);
+            onShorelineDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("shoreline", newValue);
+            onWoodsDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("woods", newValue);
+            onCustomsDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("customs", newValue);
+            onStreetsDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("tarkovstreets", newValue);
+
+            ConfigManager.OnFactoryDistanceChanged += onFactoryDistChanged;
+            ConfigManager.OnGroundZeroDistanceChanged += onGroundZeroDistChanged;
+            ConfigManager.OnInterchangeDistanceChanged += onInterchangeDistChanged;
+            ConfigManager.OnLaboratoryDistanceChanged += onLaboratoryDistChanged;
+            ConfigManager.OnLighthouseDistanceChanged += onLighthouseDistChanged;
+            ConfigManager.OnReserveDistanceChanged += onReserveDistChanged;
+            ConfigManager.OnShorelineDistanceChanged += onShorelineDistChanged;
+            ConfigManager.OnWoodsDistanceChanged += onWoodsDistChanged;
+            ConfigManager.OnCustomsDistanceChanged += onCustomsDistChanged;
+            ConfigManager.OnTarkovStreetsDistanceChanged += onStreetsDistChanged;
+        }
 
         private void SetupBotDistanceForMap()
         {
@@ -201,11 +222,11 @@ namespace AILimit
 
                 if (botList.Count != gameWorld.AllAlivePlayersList.Count - 1)
                 {
-                    foreach (var player in gameWorld.AllAlivePlayersList)
+                    foreach (var p in gameWorld.AllAlivePlayersList)
                     {
-                        if (player.IsAI)
+                        if (p.IsAI)
                         {
-                            ProcessPlayer(player);
+                            ProcessPlayer(p);
                         }
                     }
                 }
@@ -228,8 +249,6 @@ namespace AILimit
                     };
 
                     playerInfoMapping.Add(player.Id, playerInfo);
-
-                    // Add bot to the botList immediately
                     botList.Add(playerInfo.Bot);
 
 #if DEBUG
@@ -247,12 +266,6 @@ namespace AILimit
 
                     if (!bot.timer.Enabled && player.CameraPosition != null)
                     {
-                        //player.AIData.BotOwner.BotTalk.Say(EPhraseTrigger.MumblePhrase, true);
-                        if (bot.Distance < 10000f)
-                        {
-                            //player.Say(EPhraseTrigger.MumblePhrase, true);
-                        }
-
                         bot.timer.Enabled = true;
                         bot.timer.Start();
                     }
@@ -268,22 +281,6 @@ namespace AILimit
 
         public void OnPlayerRemoved(BotOwner botOwner)
         {
-            /*player = botOwner.GetPlayer;
-            if (playerInfoMapping.ContainsKey(player.Id))
-            {
-                var playerInfo = playerInfoMapping[player.Id];
-                if (botList.Contains(playerInfo.Bot))
-                {
-                    botList.Remove(playerInfo.Bot);
-                }
-
-                if (disabledBotsLastFrame.Contains(playerInfo.Bot))
-                {
-                    disabledBotsLastFrame.Remove(playerInfo.Bot);
-                }
-
-                playerInfoMapping.Remove(player.Id);
-            }*/
         }
 
         private void AddBotsAtRaidStart()
@@ -312,7 +309,7 @@ namespace AILimit
                     }
 
                     UpdateBots();
-                    frameCounter = 0; // Reset the frame counter
+                    frameCounter = 0;
                 }
                 else if (frameCounter == 1 && disabledBotsLastFrame.Count > 0)
                 {
@@ -327,6 +324,8 @@ namespace AILimit
                     foreach (var bot in botList)
                     {
                         player = playerInfoMapping[bot.Id].Player;
+                        if (player == null) continue;
+
                         BotStandBy standBy = player.AIData.BotOwner.StandBy;
                         standBy.Activate();
                         standBy._nextCheckTime = Time.time + 10f;
@@ -341,10 +340,13 @@ namespace AILimit
             List<float> dists = new List<float>();
             foreach (Player player in players)
             {
-                dists.Add(Vector3.SqrMagnitude(botPlayer.Position - player.Position));
+                if (player != null)
+                {
+                    dists.Add(Vector3.SqrMagnitude(botPlayer.Position - player.Position));
+                }
             }
-            
-            return dists.Min();
+
+            return dists.Count > 0 ? dists.Min() : float.MaxValue;
         }
 
         private void UpdateBots()
@@ -355,7 +357,7 @@ namespace AILimit
                 float maxBotDistSqr = botDistance * botDistance;
                 botList.ForEach(bot => bot.Distance = getMinDistanceToBot(playerInfoMapping[bot.Id].Player));
                 botList.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-            
+
                 foreach (var bot in botList)
                 {
                     var player = playerInfoMapping[bot.Id].Player;
@@ -384,24 +386,19 @@ namespace AILimit
                         bot.Distance < maxBotDistSqr &&
                         bot.eligibleNow)
                     {
-
                         if (player.gameObject.activeSelf == false || standBy.StandByType == BotStandByType.paused)
                         {
                             standBy.Activate();
                             standBy._nextCheckTime = Time.time + 10f;
                             player.gameObject.SetActive(true);
                             owner.BotState = EBotState.Active;
-                            
                         }
                         botCount++;
                     }
                     else if (bot.eligibleNow && !disabledBotsLastFrame.Contains(bot))
                     {
-                        // Clear AI decision queue so they don't do anything when they are disabled.
                         if (player.gameObject.activeSelf == true || standBy.StandByType != BotStandByType.paused)
                         {
-                            //player.AIData.BotOwner.DecisionQueue.Clear();
-
                             owner.Memory.GoalEnemy = null;
                             owner.Settings.FileSettings.Mind.CAN_STAND_BY = true;
                             standBy.CanDoStandBy = true;
@@ -410,7 +407,6 @@ namespace AILimit
                                 standBy.DoStay();
                             }
                             standBy._nextCheckTime = Time.time + 1000f;
-                            //player.gameObject.SetActive(false);
                             owner.BotState = EBotState.NonActive;
                             disabledBotsLastFrame.Add(bot);
                         }
@@ -418,7 +414,7 @@ namespace AILimit
                 }
             }
 #if DEBUG
-            Logger.LogMessage("Active bots count: " + botCount + ". Inactive bots count: " + disabledBotsLastFrame.Count+ ". BotList: " + botList.Count);
+            Logger.LogMessage("Active bots count: " + botCount + ". Inactive bots count: " + disabledBotsLastFrame.Count + ". BotList: " + botList.Count);
 #endif
         }
 
@@ -446,7 +442,7 @@ namespace AILimit
                             owner.BotState = EBotState.NonActive;
                         }
 #if DEBUG
-                    Logger.LogMessage("Bot # " + player.gameObject.name + " deactivated.");
+                        Logger.LogMessage("Bot # " + player.gameObject.name + " deactivated.");
 #endif
                     }
                 }
@@ -456,87 +452,63 @@ namespace AILimit
 
         private static async Task<ElapsedEventHandler> EligiblePool(botPlayer botplayer)
         {
-#if DEBUG
-            Logger.LogMessage("Wait for Bot # " + playerInfoMapping[botplayer.Id].Player.gameObject.name);
-#endif
-            //async while loop with await until bot actually in game
             int count = 0;
-
             bool isWaiting = true;
             while (isWaiting)
             {
                 lock (_lockObject)
                 {
-                    isWaiting = playerInfoMapping[botplayer.Id] == null || count == 100;
+                    isWaiting = !playerInfoMapping.ContainsKey(botplayer.Id) || count >= 100;
                 }
-                if (!isWaiting) await Task.Delay(1000);
+                if (isWaiting) await Task.Delay(1000);
                 count++;
             }
 
-            isWaiting = true;
-            while (isWaiting)
-            {
-                lock (_lockObject)
-                {
-                    isWaiting = playerInfoMapping[botplayer.Id].Player.CameraPosition == null;
-                }
-                if (!isWaiting) await Task.Delay(1000);
-            }
-            //		Message	"get_gameObject can only be called from the main thread.
-            //		Constructors and field initializers will be executed from the loading thread when loading a scene.
-            //		Don't use this function in the constructor or field initializers, instead move initialization code to the Awake or Start function."	string
-
             botplayer.timer.Stop();
             botplayer.eligibleNow = true;
-#if DEBUG
-            Logger.LogMessage("Bot # " + playerInfoMapping[botplayer.Id].Player.gameObject.name + " is now eligible.");
-#endif
             return null;
         }
 
-
         private void OnDisable()
         {
-            // Unsubscribe from map distance changes
-            ConfigManager.OnFactoryDistanceChanged -= newValue => SettingsHandler.HandleMapDistanceChange("factory", newValue);
-            ConfigManager.OnGroundZeroDistanceChanged -= newValue => SettingsHandler.HandleMapDistanceChange("groundzero", newValue);
-            ConfigManager.OnInterchangeDistanceChanged -= newValue => SettingsHandler.HandleMapDistanceChange("interchange", newValue);
-            ConfigManager.OnLaboratoryDistanceChanged -= newValue => SettingsHandler.HandleMapDistanceChange("laboratory", newValue);
-            ConfigManager.OnLighthouseDistanceChanged -= newValue => SettingsHandler.HandleMapDistanceChange("lighthouse", newValue);
-            ConfigManager.OnReserveDistanceChanged -= newValue => SettingsHandler.HandleMapDistanceChange("reserve", newValue);
-            ConfigManager.OnShorelineDistanceChanged -= newValue => SettingsHandler.HandleMapDistanceChange("shoreline", newValue);
-            ConfigManager.OnWoodsDistanceChanged -= newValue => SettingsHandler.HandleMapDistanceChange("woods", newValue);
-            ConfigManager.OnCustomsDistanceChanged -= newValue => SettingsHandler.HandleMapDistanceChange("customs", newValue);
-            ConfigManager.OnTarkovStreetsDistanceChanged -= newValue => SettingsHandler.HandleMapDistanceChange("tarkovstreets", newValue);
-            //ConfigManager.OnOtherConfigChanger -= () => botSpawnerClass.MaxBots = (int)(AILimitPlugin.MaxBotsMultiplier.Value * maxBots);
+            if (botSpawnerClass != null)
+            {
+                if (onBotCreatedAction != null) botSpawnerClass.OnBotCreated -= onBotCreatedAction;
+                if (onBotRemovedAction != null) botSpawnerClass.OnBotRemoved -= onBotRemovedAction;
+            }
+
+            ConfigManager.OnFactoryDistanceChanged -= onFactoryDistChanged;
+            ConfigManager.OnGroundZeroDistanceChanged -= onGroundZeroDistChanged;
+            ConfigManager.OnInterchangeDistanceChanged -= onInterchangeDistChanged;
+            ConfigManager.OnLaboratoryDistanceChanged -= onLaboratoryDistChanged;
+            ConfigManager.OnLighthouseDistanceChanged -= onLighthouseDistChanged;
+            ConfigManager.OnReserveDistanceChanged -= onReserveDistChanged;
+            ConfigManager.OnShorelineDistanceChanged -= onShorelineDistChanged;
+            ConfigManager.OnWoodsDistanceChanged -= onWoodsDistChanged;
+            ConfigManager.OnCustomsDistanceChanged -= onCustomsDistChanged;
+            ConfigManager.OnTarkovStreetsDistanceChanged -= onStreetsDistChanged;
+
+            lock (_lockObject)
+            {
+                foreach (var bot in botList)
+                {
+                    bot.timer?.Stop();
+                    bot.timer?.Dispose();
+                }
+            }
         }
 
         private class PlayerInfo
         {
-            public Player Player
-            {
-                get; set;
-            }
-            public botPlayer Bot
-            {
-                get; set;
-            }
+            public Player Player { get; set; }
+            public botPlayer Bot { get; set; }
         }
 
         private class botPlayer
         {
-            public int Id
-            {
-                get; set;
-            }
-            public float Distance
-            {
-                get; set;
-            }
-            public bool eligibleNow
-            {
-                get; set;
-            }
+            public int Id { get; set; }
+            public float Distance { get; set; }
+            public bool eligibleNow { get; set; }
             public System.Timers.Timer timer;
 
             public botPlayer(int newID)
@@ -549,7 +521,6 @@ namespace AILimit
                 timer.Interval = AILimitPlugin.TimeAfterSpawn.Value * 1000;
                 timer.Enabled = false;
                 timer.AutoReset = false;
-                
             }
         }
     }
