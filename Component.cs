@@ -16,6 +16,7 @@ namespace AILimit
     public class AILimitComponent : MonoBehaviour
     {
         internal static float botDistance;
+        internal static string currentLocation;
         private static int botCount;
         private static GameWorld gameWorld;
 
@@ -32,21 +33,26 @@ namespace AILimit
 
         private static BotSpawner botSpawnerClass;
         private bool lastPluginState;
-        private static string location;
 
         private Action<BotOwner> onBotCreatedAction;
         private Action<BotOwner> onBotRemovedAction;
 
         private Action<int> onFactoryDistChanged;
+        private Action<int> onFactoryEventDistChanged;
         private Action<int> onGroundZeroDistChanged;
         private Action<int> onInterchangeDistChanged;
         private Action<int> onLaboratoryDistChanged;
+        private Action<int> onLaboratoryEventDistChanged;
+        private Action<int> onLaboratoryDarkDistChanged;
+        private Action<int> onLabyrinthDistChanged;
         private Action<int> onLighthouseDistChanged;
         private Action<int> onReserveDistChanged;
         private Action<int> onShorelineDistChanged;
         private Action<int> onWoodsDistChanged;
         private Action<int> onCustomsDistChanged;
         private Action<int> onStreetsDistChanged;
+        private Action<int> onTerminalDistChanged;
+        private Action<int> onIcebreakerDistChanged;
 
         protected static ManualLogSource Logger
         {
@@ -115,38 +121,54 @@ namespace AILimit
             }
 
             onFactoryDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("factory", newValue);
+            onFactoryEventDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("factory_event", newValue);
             onGroundZeroDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("groundzero", newValue);
             onInterchangeDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("interchange", newValue);
             onLaboratoryDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("laboratory", newValue);
+            onLaboratoryEventDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("laboratory_event", newValue);
+            onLaboratoryDarkDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("laboratory_dark", newValue);
+            onLabyrinthDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("labyrinth", newValue);
             onLighthouseDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("lighthouse", newValue);
             onReserveDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("reserve", newValue);
             onShorelineDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("shoreline", newValue);
             onWoodsDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("woods", newValue);
             onCustomsDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("customs", newValue);
             onStreetsDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("tarkovstreets", newValue);
+            onTerminalDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("terminal", newValue);
+            onIcebreakerDistChanged = newValue => SettingsHandler.HandleMapDistanceChange("icebreaker", newValue);
 
             ConfigManager.OnFactoryDistanceChanged += onFactoryDistChanged;
+            ConfigManager.OnFactoryEventDistanceChanged += onFactoryEventDistChanged;
             ConfigManager.OnGroundZeroDistanceChanged += onGroundZeroDistChanged;
             ConfigManager.OnInterchangeDistanceChanged += onInterchangeDistChanged;
             ConfigManager.OnLaboratoryDistanceChanged += onLaboratoryDistChanged;
+            ConfigManager.OnLaboratoryEventDistanceChanged += onLaboratoryEventDistChanged;
+            ConfigManager.OnLaboratoryDarkDistanceChanged += onLaboratoryDarkDistChanged;
+            ConfigManager.OnLabyrinthDistanceChanged += onLabyrinthDistChanged;
             ConfigManager.OnLighthouseDistanceChanged += onLighthouseDistChanged;
             ConfigManager.OnReserveDistanceChanged += onReserveDistChanged;
             ConfigManager.OnShorelineDistanceChanged += onShorelineDistChanged;
             ConfigManager.OnWoodsDistanceChanged += onWoodsDistChanged;
             ConfigManager.OnCustomsDistanceChanged += onCustomsDistChanged;
             ConfigManager.OnTarkovStreetsDistanceChanged += onStreetsDistChanged;
+            ConfigManager.OnTerminalDistanceChanged += onTerminalDistChanged;
+            ConfigManager.OnIcebreakerDistanceChanged += onIcebreakerDistChanged;
         }
 
         private void SetupBotDistanceForMap()
         {
-            location = gameWorld.LocationId.ToLower();
+            currentLocation = gameWorld.LocationId.ToLower();
 
-            switch (location)
+            switch (currentLocation)
             {
                 case "factory4_day":
                 case "factory4_night":
                     botLimit = AILimitPlugin.BotLimitFactory.Value;
                     botDistance = AILimitPlugin.factoryDistance.Value;
+                    break;
+                case "factory_event":
+                    botLimit = AILimitPlugin.BotLimitFactoryEvent.Value;
+                    botDistance = AILimitPlugin.factoryEventDistance.Value;
                     break;
                 case "bigmap":
                     botLimit = AILimitPlugin.BotLimitCustoms.Value;
@@ -169,6 +191,18 @@ namespace AILimit
                     botLimit = AILimitPlugin.BotLimitLaboratory.Value;
                     botDistance = AILimitPlugin.laboratoryDistance.Value;
                     break;
+                case "laboratory_event":
+                    botLimit = AILimitPlugin.BotLimitLaboratoryEvent.Value;
+                    botDistance = AILimitPlugin.laboratoryEventDistance.Value;
+                    break;
+                case "laboratory_dark":
+                    botLimit = AILimitPlugin.BotLimitLaboratoryDark.Value;
+                    botDistance = AILimitPlugin.laboratoryDarkDistance.Value;
+                    break;
+                case "labyrinth":
+                    botLimit = AILimitPlugin.BotLimitLabyrinth.Value;
+                    botDistance = AILimitPlugin.labyrinthDistance.Value;
+                    break;
                 case "lighthouse":
                     botLimit = AILimitPlugin.BotLimitLighthouse.Value;
                     botDistance = AILimitPlugin.lighthouseDistance.Value;
@@ -185,13 +219,21 @@ namespace AILimit
                     botLimit = AILimitPlugin.BotLimitStreets.Value;
                     botDistance = AILimitPlugin.tarkovstreetsDistance.Value;
                     break;
+                case "terminal":
+                    botLimit = AILimitPlugin.BotLimitTerminal.Value;
+                    botDistance = AILimitPlugin.terminalDistance.Value;
+                    break;
+                case "icebreaker":
+                    botLimit = AILimitPlugin.BotLimitIcebreaker.Value;
+                    botDistance = AILimitPlugin.icebreakerDistance.Value;
+                    break;
                 default:
                     botLimit = AILimitPlugin.BotLimitFactory.Value;
                     botDistance = 200.0f;
                     break;
             }
 #if DEBUG
-            Logger.LogMessage($"The location detected is: {location} with radius: {botDistance}");
+            Logger.LogMessage($"The location detected is: {currentLocation} with radius: {botDistance}");
 #endif
         }
 
@@ -478,15 +520,23 @@ namespace AILimit
             }
 
             ConfigManager.OnFactoryDistanceChanged -= onFactoryDistChanged;
+            ConfigManager.OnFactoryEventDistanceChanged -= onFactoryEventDistChanged;
             ConfigManager.OnGroundZeroDistanceChanged -= onGroundZeroDistChanged;
             ConfigManager.OnInterchangeDistanceChanged -= onInterchangeDistChanged;
             ConfigManager.OnLaboratoryDistanceChanged -= onLaboratoryDistChanged;
+            ConfigManager.OnLaboratoryEventDistanceChanged -= onLaboratoryEventDistChanged;
+            ConfigManager.OnLaboratoryDarkDistanceChanged -= onLaboratoryDarkDistChanged;
+            ConfigManager.OnLabyrinthDistanceChanged -= onLabyrinthDistChanged;
             ConfigManager.OnLighthouseDistanceChanged -= onLighthouseDistChanged;
             ConfigManager.OnReserveDistanceChanged -= onReserveDistChanged;
             ConfigManager.OnShorelineDistanceChanged -= onShorelineDistChanged;
             ConfigManager.OnWoodsDistanceChanged -= onWoodsDistChanged;
             ConfigManager.OnCustomsDistanceChanged -= onCustomsDistChanged;
             ConfigManager.OnTarkovStreetsDistanceChanged -= onStreetsDistChanged;
+            ConfigManager.OnTerminalDistanceChanged -= onTerminalDistChanged;
+            ConfigManager.OnIcebreakerDistanceChanged -= onIcebreakerDistChanged;
+
+            currentLocation = null;
 
             lock (_lockObject)
             {

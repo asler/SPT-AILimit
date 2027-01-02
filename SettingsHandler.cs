@@ -7,46 +7,77 @@ namespace dvize.AILimit
     {
         internal static void HandleMapDistanceChange(string mapName, float newValue)
         {
+            string activeLoc = AILimitComponent.currentLocation;
+            if (string.IsNullOrEmpty(activeLoc))
+                return;
+
             switch (mapName)
             {
-                case "factory4_day":
-                case "factory4_night":
-                    AILimitComponent.botDistance = AILimitPlugin.factoryDistance.Value;
+                case "factory":
+                    if (activeLoc == "factory4_day" || activeLoc == "factory4_night")
+                        AILimitComponent.botDistance = AILimitPlugin.factoryDistance.Value;
                     break;
-                case "bigmap":
-                    AILimitComponent.botDistance = AILimitPlugin.customsDistance.Value;
+                case "factory_event":
+                    if (activeLoc == "factory_event")
+                        AILimitComponent.botDistance = AILimitPlugin.factoryEventDistance.Value;
                     break;
-                case "sandbox":
-                case "sandbox_high":
-                    AILimitComponent.botDistance = AILimitPlugin.groundZeroDistance.Value;
+                case "customs":
+                    if (activeLoc == "bigmap")
+                        AILimitComponent.botDistance = AILimitPlugin.customsDistance.Value;
+                    break;
+                case "groundzero":
+                    if (activeLoc == "sandbox" || activeLoc == "sandbox_high")
+                        AILimitComponent.botDistance = AILimitPlugin.groundZeroDistance.Value;
                     break;
                 case "interchange":
-                    AILimitComponent.botDistance = AILimitPlugin.interchangeDistance.Value;
+                    if (activeLoc == "interchange")
+                        AILimitComponent.botDistance = AILimitPlugin.interchangeDistance.Value;
                     break;
-                case "rezervbase":
-                    AILimitComponent.botDistance = AILimitPlugin.reserveDistance.Value;
+                case "reserve":
+                    if (activeLoc == "rezervbase")
+                        AILimitComponent.botDistance = AILimitPlugin.reserveDistance.Value;
                     break;
                 case "laboratory":
-                    AILimitComponent.botDistance = AILimitPlugin.laboratoryDistance.Value;
+                    if (activeLoc == "laboratory")
+                        AILimitComponent.botDistance = AILimitPlugin.laboratoryDistance.Value;
+                    break;
+                case "laboratory_event":
+                    if (activeLoc == "laboratory_event")
+                        AILimitComponent.botDistance = AILimitPlugin.laboratoryEventDistance.Value;
+                    break;
+                case "laboratory_dark":
+                    if (activeLoc == "laboratory_dark")
+                        AILimitComponent.botDistance = AILimitPlugin.laboratoryDarkDistance.Value;
+                    break;
+                case "labyrinth":
+                    if (activeLoc == "labyrinth")
+                        AILimitComponent.botDistance = AILimitPlugin.labyrinthDistance.Value;
                     break;
                 case "lighthouse":
-                    AILimitComponent.botDistance = AILimitPlugin.lighthouseDistance.Value;
+                    if (activeLoc == "lighthouse")
+                        AILimitComponent.botDistance = AILimitPlugin.lighthouseDistance.Value;
                     break;
                 case "shoreline":
-                    AILimitComponent.botDistance = AILimitPlugin.shorelineDistance.Value;
+                    if (activeLoc == "shoreline")
+                        AILimitComponent.botDistance = AILimitPlugin.shorelineDistance.Value;
                     break;
                 case "woods":
-                    AILimitComponent.botDistance = AILimitPlugin.woodsDistance.Value;
+                    if (activeLoc == "woods")
+                        AILimitComponent.botDistance = AILimitPlugin.woodsDistance.Value;
                     break;
                 case "tarkovstreets":
-                    AILimitComponent.botDistance = AILimitPlugin.tarkovstreetsDistance.Value;
+                    if (activeLoc == "tarkovstreets")
+                        AILimitComponent.botDistance = AILimitPlugin.tarkovstreetsDistance.Value;
                     break;
-                default:
-                    AILimitComponent.botDistance = 200.0f;
+                case "terminal":
+                    if (activeLoc == "terminal")
+                        AILimitComponent.botDistance = AILimitPlugin.terminalDistance.Value;
+                    break;
+                case "icebreaker":
+                    if (activeLoc == "icebreaker")
+                        AILimitComponent.botDistance = AILimitPlugin.icebreakerDistance.Value;
                     break;
             }
-
-
         }
     }
 }
